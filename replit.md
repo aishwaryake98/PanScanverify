@@ -31,12 +31,12 @@ Preferred communication style: Simple, everyday language.
 - **Current Implementation**: Memory-based storage with database-ready interfaces
 
 ### AI Integration
-- **Primary AI Service**: OpenAI GPT-4o for OCR and image analysis
+- **Primary AI Service**: Google's Gemini AI for OCR and image analysis
 - **OCR Capabilities**: Text extraction from PAN card documents including name, PAN number, DOB, and father's name
-- **Face Verification**: Comparison between uploaded selfie and PAN card photo using advanced vision models
+- **Face Verification**: Comparison between uploaded selfie and PAN card photo
 - **Fraud Detection**: Document quality assessment and tampering detection
 - **Confidence Scoring**: Multi-level confidence metrics for extracted data and verification results
-- **Vision Processing**: Uses GPT-4o's multimodal capabilities for accurate document analysis
+- **Fallback Support**: OpenAI GPT-4o service available as alternative when needed
 
 ### File Management
 - **Upload Handling**: Local file storage with configurable size limits (5MB default)
@@ -52,8 +52,9 @@ Preferred communication style: Simple, everyday language.
 ## External Dependencies
 
 ### Core AI Services
-- **OpenAI GPT-4o**: Primary AI engine for OCR processing, face verification, and document analysis
-- **API Integration**: Direct integration with OpenAI SDK for multimodal AI capabilities
+- **Google Gemini AI**: Primary AI engine for OCR processing, face verification, and document analysis
+- **API Integration**: Direct integration with Google GenAI SDK
+- **Alternative AI**: OpenAI GPT-4o service configured as backup option
 
 ### Database Infrastructure
 - **PostgreSQL**: Production database using Neon Database serverless platform

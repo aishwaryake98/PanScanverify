@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertVerificationRecordSchema, updateVerificationRecordSchema } from "@shared/schema";
-import { extractPANCardData, verifyFaceMatch } from "./services/openai";
+import { extractPANCardData, verifyFaceMatch } from "./services/gemini";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -161,20 +161,19 @@ async function processVerification(recordId: string, panCardPath: string, selfie
     
     if (overall < 70) {
       verificationStatus = "failed";
-    } else if (overall < 85 || faceResult.faceMatchScore < 80) {
+    } else if (overall < 85 || !faceResult.isMatch) {
       verificationStatus = "review_required";
     }
     
     // Combine insights
     const allInsights = [
-      ...(panResult.aiInsights.notes || []),
-      ...(faceResult.insights.notes || []),
-      `Document quality: ${panResult.aiInsights.documentQuality || 'Unknown'}`,
-      `Face match score: ${faceResult.faceMatchScore}%`,
-      `Processing time: ${panResult.aiInsights.processingTime || 0}ms`
+      ...(panResult.insights.notes || []),
+      ...faceResult.insights,
+      `Document quality: ${panResult.insights.documentQuality || 'Unknown'}`,
+      `Processing time: ${panResult.insights.processingTime || 0}ms`
     ];
     
-    if (panResult.aiInsights.tamperingDetected) {
+    if (panResult.insights.tamperingDetected) {
       allInsights.push("⚠️ Potential document tampering detected");
       verificationStatus = "review_required";
     }
@@ -185,9 +184,9 @@ async function processVerification(recordId: string, panCardPath: string, selfie
       confidenceScores,
       verificationStatus,
       aiInsights: {
-        documentQuality: panResult.aiInsights.documentQuality || "Unknown",
-        tamperingDetected: panResult.aiInsights.tamperingDetected || false,
-        processingTime: panResult.aiInsights.processingTime || 0,
+        documentQuality: panResult.insights.documentQuality || "Unknown",
+        tamperingDetected: panResult.insights.tamperingDetected || false,
+        processingTime: panResult.insights.processingTime || 0,
         notes: allInsights
       }
     });
