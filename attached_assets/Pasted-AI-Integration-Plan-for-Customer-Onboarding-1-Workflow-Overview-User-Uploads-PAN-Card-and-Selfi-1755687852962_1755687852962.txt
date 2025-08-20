@@ -1,0 +1,86 @@
+AI Integration Plan for Customer Onboarding
+1. Workflow Overview
+
+User Uploads PAN Card and Selfie
+
+OCR Extraction
+
+AI extracts Name, PAN Number, Date of Birth, Father’s Name.
+
+Face Verification
+
+AI compares selfie with PAN card photo.
+
+Dashboard Display
+
+Extracted fields
+
+Confidence scores
+
+Face match percentage
+
+Verification status (Verified / Manual Review)
+
+Optional Risk / Fraud Detection
+
+AI flags anomalies like blurry images or potential tampering.
+
+2. Technologies & APIs
+Feature	Tool / API	Description
+OCR / PAN Extraction	: Tesseract OCR or EasyOCR	Extract text from uploaded PAN card
+Face Verification	: DeepFace	Compare uploaded selfie with PAN photo
+Backend	: Node.js	Handle file uploads, AI processing, and API calls
+Frontend : 	React.js / Tailwind UI	Dashboard to display extracted details and verification results
+Storage	Replit DB / S3	Store user documents, AI results, and logs
+3. Step-by-Step Implementation
+Step 1: Set Up File Upload
+
+Allow users to upload:
+
+PAN card image (front)
+
+Selfie/photo upload
+
+Step 2: OCR Extraction of PAN
+
+Use Tesseract / EasyOCR to extract fields:
+
+Extract other fields like Name, DOB, Father’s Name using regex or positional logic.
+
+Step 3: Face Verification
+
+Using DeepFace:
+
+Returns True/False and similarity distance.
+
+Optional: convert distance to confidence %.
+
+Step 4: Store and Display in Dashboard
+
+Store extracted data + face match confidence in backend DB.
+Frontend table example:
+| Field | Extracted Value | Status |
+|-------|----------------|-----------|--------|
+| Name | ABCD  | ✅ Verified |
+| PAN | ABCDE1234F  | ✅ Verified |
+| DOB | 01-01-1995 | ✅ Verified |
+| Face Match   | ✅ Verified |
+
+
+Step 5: Optional AI Enhancements
+
+Tampering Detection
+
+Flag scanned vs digitally edited PAN cards.
+
+Duplicate PAN Check
+
+Compare new uploads with previous PAN embeddings.
+
+Real-Time Feedback
+
+Prompt user if selfie is blurry or PAN image is unreadable.
+
+Assign overall verification score for KYC approval.
+Design an application with nice UI/UX with colorcodes - primary color(#E0301E)
+Secondary color(#2D2D2D) and  for AI related work use gemini AI (AIzaSyAyBhZPAt1FuOtUhsTNnc0YyfReACq4gFY).
