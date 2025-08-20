@@ -2,7 +2,9 @@ import OpenAI from "openai";
 import * as fs from "fs";
 
 // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const openai = new OpenAI({ 
+  apiKey: process.env.OPENAI_API_KEY || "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"
+});
 
 export interface ExtractedPANData {
   fullName?: string;
