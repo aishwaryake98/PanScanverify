@@ -66,6 +66,55 @@ export default function VerificationResults({ verificationId }: VerificationResu
     },
   });
 
+  const reprocessMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", `/api/verification/${verificationId}/reprocess`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/verification', verificationId] });
+      toast({
+        title: "Reprocessing Started",
+        description: "The verification is being reprocessed with updated algorithms.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Reprocess Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const downloadReport = async () => {
+    try {
+      const response = await fetch(`/api/verification/${verificationId}/report`);
+      if (!response.ok) throw new Error('Failed to download report');
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kyc-report-${verificationId}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      
+      toast({
+        title: "Report Downloaded",
+        description: "Verification report has been downloaded successfully.",
+      });
+    } catch (error) {
+      toast({
+        title: "Download Failed",
+        description: "Failed to download the verification report.",
+        variant: "destructive",
+      });
+    }
+  };
+
   if (!verificationId) {
     return (
       <Card className="bg-white shadow-sm border border-gray-200">
@@ -257,13 +306,39 @@ export default function VerificationResults({ verificationId }: VerificationResu
                 Document Preview
               </h4>
               <div className="grid grid-cols-2 gap-3">
-                <div className="aspect-[3/2] bg-gray-200 rounded-lg border border-gray-200 flex items-center justify-center">
-                  <IdCard className="w-8 h-8 text-gray-400" />
-                  <span className="ml-2 text-xs text-gray-500">PAN Card</span>
+                <div className="aspect-[3/2] bg-white rounded-lg border border-gray-200 overflow-hidden">
+                  <img 
+                    src={`/api/uploads/${record.panCardUrl?.split('/').pop()}`}
+                    alt="PAN Card Preview"
+                    className="w-full h-full object-cover cursor-pointer hover:opacity-75 transition-opacity"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      target.style.display = 'none';
+                      const parent = target.parentElement;
+                      if (parent) {
+                        parent.innerHTML = '<div class="flex flex-col items-center justify-center h-full"><IdCard class="w-8 h-8 text-gray-400 mb-2" /><span class="text-xs text-gray-500">PAN Card</span></div>';
+                      }
+                    }}
+                    onClick={() => window.open(`/api/uploads/${record.panCardUrl?.split('/').pop()}`, '_blank')}
+                    data-testid="img-pan-preview"
+                  />
                 </div>
-                <div className="aspect-[3/2] bg-gray-200 rounded-lg border border-gray-200 flex items-center justify-center">
-                  <UserCheck className="w-8 h-8 text-gray-400" />
-                  <span className="ml-2 text-xs text-gray-500">Selfie</span>
+                <div className="aspect-[3/2] bg-white rounded-lg border border-gray-200 overflow-hidden">
+                  <img 
+                    src={`/api/uploads/${record.selfieUrl?.split('/').pop()}`}
+                    alt="Selfie Preview"
+                    className="w-full h-full object-cover cursor-pointer hover:opacity-75 transition-opacity"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      target.style.display = 'none';
+                      const parent = target.parentElement;
+                      if (parent) {
+                        parent.innerHTML = '<div class="flex flex-col items-center justify-center h-full"><UserCheck class="w-8 h-8 text-gray-400 mb-2" /><span class="text-xs text-gray-500">Selfie</span></div>';
+                      }
+                    }}
+                    onClick={() => window.open(`/api/uploads/${record.selfieUrl?.split('/').pop()}`, '_blank')}
+                    data-testid="img-selfie-preview"
+                  />
                 </div>
               </div>
               <p className="text-xs text-gray-500 mt-2">Click images to view full size</p>
@@ -319,6 +394,7 @@ export default function VerificationResults({ verificationId }: VerificationResu
               <Button 
                 variant="outline"
                 className="flex-1 sm:flex-none"
+                onClick={downloadReport}
                 data-testid="button-download"
               >
                 <Download className="mr-2 w-4 h-4" />
@@ -326,10 +402,12 @@ export default function VerificationResults({ verificationId }: VerificationResu
               </Button>
               <Button 
                 className="flex-1 sm:flex-none bg-primary hover:bg-primary/90 text-white"
+                onClick={() => reprocessMutation.mutate()}
+                disabled={reprocessMutation.isPending || record?.verificationStatus === 'processing'}
                 data-testid="button-reprocess"
               >
                 <RotateCcw className="mr-2 w-4 h-4" />
-                Re-process
+                {reprocessMutation.isPending ? 'Processing...' : 'Re-process'}
               </Button>
             </div>
           </div>

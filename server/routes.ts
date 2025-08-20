@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertVerificationRecordSchema, updateVerificationRecordSchema } from "@shared/schema";
-import { extractPANCardData, verifyFaceMatch } from "./services/openai";
+import { extractPANCardData, verifyFaceMatch } from "./services/gemini";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -129,6 +129,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Download verification report
+  app.get("/api/verification/:id/report", async (req, res) => {
+    try {
+      const record = await storage.getVerificationRecord(req.params.id);
+      if (!record) {
+        return res.status(404).json({ message: "Verification record not found" });
+      }
+
+      const reportData = {
+        verificationId: record.id,
+        timestamp: record.createdAt,
+        status: record.verificationStatus,
+        extractedData: record.extractedData,
+        confidenceScores: record.confidenceScores,
+        insights: record.aiInsights,
+        summary: {
+          overallScore: record.confidenceScores?.overall || 0,
+          recommendation: record.verificationStatus === 'verified' ? 'Approved' : 
+                        record.verificationStatus === 'failed' ? 'Rejected' : 'Manual Review Required'
+        }
+      };
+
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', `attachment; filename="kyc-report-${record.id}.json"`);
+      res.json(reportData);
+    } catch (error) {
+      console.error("Error generating report:", error);
+      res.status(500).json({ message: "Failed to generate report" });
+    }
+  });
+
+  // Reprocess verification
+  app.post("/api/verification/:id/reprocess", async (req, res) => {
+    try {
+      const record = await storage.getVerificationRecord(req.params.id);
+      if (!record) {
+        return res.status(404).json({ message: "Verification record not found" });
+      }
+
+      await storage.updateVerificationRecord(req.params.id, {
+        verificationStatus: "processing",
+        extractedData: {},
+        confidenceScores: {},
+        aiInsights: {
+          documentQuality: "Processing...",
+          tamperingDetected: false,
+          processingTime: 0,
+          notes: ["Reprocessing verification..."]
+        }
+      });
+
+      res.json({ message: "Reprocessing started", id: req.params.id });
+      processVerification(req.params.id, record.panCardUrl, record.selfieUrl);
+
+    } catch (error) {
+      console.error("Error reprocessing verification:", error);
+      res.status(500).json({ message: "Failed to start reprocessing" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
@@ -161,20 +221,19 @@ async function processVerification(recordId: string, panCardPath: string, selfie
     
     if (overall < 70) {
       verificationStatus = "failed";
-    } else if (overall < 85 || faceResult.faceMatchScore < 80) {
+    } else if (overall < 85 || !faceResult.isMatch) {
       verificationStatus = "review_required";
     }
     
     // Combine insights
     const allInsights = [
-      ...(panResult.aiInsights.notes || []),
-      ...(faceResult.insights.notes || []),
-      `Document quality: ${panResult.aiInsights.documentQuality || 'Unknown'}`,
-      `Face match score: ${faceResult.faceMatchScore}%`,
-      `Processing time: ${panResult.aiInsights.processingTime || 0}ms`
+      ...(panResult.insights.notes || []),
+      ...faceResult.insights,
+      `Document quality: ${panResult.insights.documentQuality || 'Unknown'}`,
+      `Processing time: ${panResult.insights.processingTime || 0}ms`
     ];
     
-    if (panResult.aiInsights.tamperingDetected) {
+    if (panResult.insights.tamperingDetected) {
       allInsights.push("⚠️ Potential document tampering detected");
       verificationStatus = "review_required";
     }
@@ -185,9 +244,9 @@ async function processVerification(recordId: string, panCardPath: string, selfie
       confidenceScores,
       verificationStatus,
       aiInsights: {
-        documentQuality: panResult.aiInsights.documentQuality || "Unknown",
-        tamperingDetected: panResult.aiInsights.tamperingDetected || false,
-        processingTime: panResult.aiInsights.processingTime || 0,
+        documentQuality: panResult.insights.documentQuality || "Unknown",
+        tamperingDetected: panResult.insights.tamperingDetected || false,
+        processingTime: panResult.insights.processingTime || 0,
         notes: allInsights
       }
     });
